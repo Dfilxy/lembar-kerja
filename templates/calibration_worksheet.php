@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Lembar Kerja Kalibrasi - <?= escape($worksheet['certificate_number'] ?? '-') ?></title>
+    <title>Lembar Kerja Kalibrasi - <?= escape($worksheet['certificate_number'] ?? '') ?></title>
     <style>
         @page {
             size: A4 portrait;
@@ -211,52 +211,52 @@
                     <tr>
                         <td class="info-label" width="38%">No. Sertifikat</td>
                         <td width="4%">:</td>
-                        <td><?= escape($worksheet['certificate_number'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['certificate_number'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label">Nama Alat</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['equipment_name'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['equipment_name'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Rentang ukur</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['measuring_range'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['measuring_range'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Resolusi</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['resolution'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['resolution'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Tipe/Model</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['type_model'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['type_model'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Nomor Seri</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['serial_number'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['serial_number'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Merk/Buatan</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['brand'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['brand'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label">Tanggal Kalibrasi</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['calibration_date_formatted'] ?? ($worksheet['calibration_date'] ?? '-')) ?></td>
+                        <td><?= escape($worksheet['calibration_date_formatted'] ?? ($worksheet['calibration_date'] ?? '')) ?></td>
                     </tr>
                     <tr>
                         <td class="info-label">Metode kalibrasi</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['calibration_method'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['calibration_method'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label">Pemilik Alat</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['owner_section'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['owner_section'] ?? '') ?></td>
                     </tr>
                 </table>
             </td>
@@ -272,22 +272,22 @@
                     <tr>
                         <td class="info-label-indent">Nama</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['std_name'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['std_name'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">No. Sertifikat</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['std_certificate_number'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['std_certificate_number'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Tanggal Sertifikat</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['std_certificate_date'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['std_certificate_date'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td class="info-label-indent">Ketertelusuran</td>
                         <td>:</td>
-                        <td><?= escape($worksheet['std_traceability'] ?? '-') ?></td>
+                        <td><?= escape($worksheet['std_traceability'] ?? '') ?></td>
                     </tr>
                     <tr>
                         <td colspan="3" style="height: 8px;"></td>
@@ -303,11 +303,11 @@
                         <td>
                             <table style="width: 100%;">
                                 <tr>
-                                    <td style="padding: 0;"><?= escape($worksheet['env_temperature'] ?? '-') ?></td>
+                                    <td style="padding: 0;"><?= escape($worksheet['env_temperature'] ?? '') ?></td>
                                     <td style="padding: 0; text-align: right; font-weight: bold;">&deg;C</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding: 0;"><?= escape($worksheet['env_humidity'] ?? '-') ?></td>
+                                    <td style="padding: 0;"><?= escape($worksheet['env_humidity'] ?? '') ?></td>
                                     <td style="padding: 0; text-align: right; font-weight: bold;">RH</td>
                                 </tr>
                             </table>

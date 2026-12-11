@@ -80,8 +80,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit('Alat standar yang dipilih tidak tersedia.');
         }
         $worksheet['std_name'] = $standard['name'];
-        $worksheet['std_certificate_number'] = $standard['certificate_number'] ?? '-';
-        $worksheet['std_certificate_date'] = $standard['certificate_date'] ?? '-';
+        $worksheet['std_certificate_number'] = $standard['certificate_number'] ?? '';
+        $worksheet['std_certificate_date'] = $standard['certificate_date'] ?? '';
+        if (isset($standard['traceability'])) {
+            $worksheet['std_traceability'] = $standard['traceability'];
+        }
     }
 
     $worksheet['equipment_category'] = field($_POST['equipment_category'] ?? '');
@@ -131,6 +134,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ob_start();
     require dirname(__DIR__) . '/templates/calibration_worksheet.php';
     $html = ob_get_clean();
+    if (($_POST['export_format'] ?? 'pdf') === 'word') {
+        require dirname(__DIR__) . '/templates/worksheet_word.php';
+        downloadWorksheetWord($worksheet);
+        exit;
+    }
     $candidateFontDirs = array_filter([
         getenv('LKK_ARIAL_NARROW_DIR') ?: '',
         dirname(__DIR__) . '/templates/fonts',
@@ -186,7 +194,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 <main>
 <h1>Lembar Kerja Kalibrasi</h1>
+<section class="draft-library" aria-labelledby="draft-title">
+    <h2 id="draft-title">Draf per barang</h2>
+    <p>Draf tersimpan di browser dan perangkat ini. Gunakan browser yang sama untuk membukanya kembali.</p>
+    <label>Cari kelompok atau barang <input id="draft-search" type="search"></label>
+    <div id="draft-list"></div>
+    <p id="draft-status" role="status" aria-live="polite"></p>
+</section>
 <form method="post" enctype="multipart/form-data" target="_blank">
+    <section class="draft-editor">
+        <label>Kelompok pekerjaan <input id="draft-group" placeholder="Contoh: Kalibrasi Desember 2026"></label>
+        <label>Nama draf barang <input id="draft-name" placeholder="Contoh: Penggaris Besi — SN 001"></label>
+        <div class="draft-buttons">
+            <button id="save-draft" type="button">Simpan Draf Barang</button>
+            <button id="new-draft" type="button">Barang Baru</button>
+        </div>
+        <p id="draft-current">Barang baru, belum disimpan.</p>
+    </section>
     <div class="document-header">
         <div class="document-logo"><img src="peruri-logo.jpg" alt="PERURI"></div>
         <div class="document-title">
@@ -222,7 +246,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <?php foreach ($standardEquipment as $standard): ?>
                                     <option value="<?= escape((string) $standard['id']) ?>"
                                         data-certificate="<?= escape($standard['certificate_number'] ?? '') ?>"
-                                        data-date="<?= escape($standard['certificate_date'] ?? '') ?>">
+                                        data-date="<?= escape($standard['certificate_date'] ?? '') ?>"
+                                        data-traceability="<?= escape($standard['traceability'] ?? '') ?>">
                                         <?= escape($standard['name']) ?>
                                     </option>
                                 <?php endforeach; ?>
@@ -297,6 +322,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="actions">
         <label><input type="checkbox" name="is_draft"> Tandai sebagai draf</label>
         <button type="submit">Pratinjau PDF</button>
+        <button type="submit" name="export_format" value="word">Unduh Word</button>
     </div>
 </form>
 </main>
@@ -317,6 +343,7 @@ function fillStandardCertificate() {
     const selected = standardSelect.selectedOptions[0];
     document.querySelector('[name="std_certificate_number"]').value = selected.dataset.certificate || '';
     document.querySelector('[name="std_certificate_date"]').value = selected.dataset.date || '';
+    document.querySelector('[name="std_traceability"]').value = selected.dataset.traceability || '';
 }
 
 standardSelect.addEventListener('change', fillStandardCertificate);
@@ -359,6 +386,21 @@ document.querySelector('#add-row').addEventListener('click', () => {
     measurements.append(row);
     row.querySelector('input').focus();
 });
+</script>
+<style>
+.draft-library { margin-bottom:24px; padding:20px; border:1px solid #cbd5e1; border-radius:12px; background:white; }
+.draft-library p,.draft-editor p { font-size:13px; margin:10px 0; color:#475569; }
+.draft-library h2 { margin:0 0 12px; }
+.draft-editor { display:grid; gap:12px; padding-bottom:16px; border-bottom:1px solid #cbd5e1; }
+.draft-buttons { display:flex; gap:10px; flex-wrap:wrap; }
+#draft-list section { margin-top:16px; border-top:1px solid #e2e8f0; padding-top:12px; }
+#draft-list h3 { font-size:14px; font-weight:700; margin-bottom:8px; }
+.draft-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; }
+.draft-item span { overflow-wrap:anywhere; font-size:14px; }
+#draft-status { min-height:20px; }
+</style>
+<script>
+<?php readfile(__DIR__ . '/drafts.js'); ?>
 </script>
 </body>
 </html>

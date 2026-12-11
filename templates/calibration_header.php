@@ -93,7 +93,7 @@
         <td rowspan="2" class="header-title">FISIK INVESTASI MESIN DAN KALIBRASI</td>
         <td class="header-label">Tanggal Dokumen</td>
         <td class="header-colon">:</td>
-        <td class="header-value header-nowrap"><?= escape($document['doc_date_formatted'] ?? '-') ?></td>
+        <td class="header-value header-nowrap"><?= escape($document['doc_date_formatted'] ?? '') ?></td>
     </tr>
     <tr>
         <td class="header-label">Revisi</td>
