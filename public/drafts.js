@@ -106,7 +106,7 @@
                 copied++;
             }
             await refresh();
-            status.textContent = copied + ' draf browser berhasil disalin ke PostgreSQL.';
+            status.textContent = copied + ' draf browser berhasil disalin ke MySQL.';
         } catch (error) { report(error); }
     });
 

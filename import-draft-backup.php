@@ -6,14 +6,13 @@ $file = $argv[1] ?? '';
 if (!is_file($file)) exit("Tentukan file cadangan JSON.\n");
 $records = json_decode(file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
 if (!is_array($records) || !array_is_list($records)) throw new RuntimeException('Format cadangan tidak valid.');
-$local = __DIR__ . '/database.local.php';
-$config = is_file($local) ? require $local : [];
-require_once __DIR__ . '/templates/draft_database.php';
-$db = draftDatabase($config);
-$db->exec('CREATE TABLE IF NOT EXISTS worksheet_drafts (id VARCHAR(36) PRIMARY KEY, revision INT NOT NULL, payload TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+$config = require __DIR__ . '/database.local.php';
+$port = $config['DB_PORT'] ?? '3306';
+$db = new PDO('mysql:host=' . $config['DB_HOST'] . ';port=' . $port . ';dbname=' . $config['DB_DATABASE'] . ';charset=utf8mb4', $config['DB_USERNAME'], $config['DB_PASSWORD'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$db->exec('CREATE TABLE IF NOT EXISTS worksheet_drafts (id VARCHAR(36) PRIMARY KEY, revision INT NOT NULL, payload MEDIUMTEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) CHARACTER SET utf8mb4');
 $db->beginTransaction();
 try {
-    $insert = $db->prepare('INSERT INTO worksheet_drafts (id, revision, payload) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING');
+    $insert = $db->prepare('INSERT IGNORE INTO worksheet_drafts (id, revision, payload) VALUES (?, ?, ?)');
     $count = 0;
     foreach ($records as $record) {
         if (!preg_match('/^[a-f0-9-]{36}$/i', $record['id'] ?? '') || !is_array($record['entries'] ?? null)
