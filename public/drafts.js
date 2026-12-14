@@ -1,4 +1,39 @@
 (() => {
+    const backupButton = document.createElement('button');
+    backupButton.type = 'button';
+    backupButton.textContent = 'Unduh Cadangan Draf';
+    document.querySelector('.draft-library').append(backupButton);
+    backupButton.addEventListener('click', async () => {
+        try {
+            const db = await database;
+            const rows = await new Promise((resolve, reject) => {
+                const query = db.transaction('drafts').objectStore('drafts').getAll();
+                query.onsuccess = () => resolve(query.result);
+                query.onerror = () => reject(query.error);
+            });
+            for (const row of rows) {
+                row.entries = await Promise.all(row.entries.map(async ([name, value]) => {
+                    if (value instanceof File) {
+                        if (!value.size) return [name, ''];
+                        const fileData = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result.split(',')[1]);
+                            reader.onerror = reject;
+                            reader.readAsDataURL(value);
+                        });
+                        return [name, {fileData, name: value.name, type: value.type}];
+                    }
+                    return [name, value];
+                }));
+            }
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], {type:'application/json'}));
+            link.download = 'cadangan-draf-kalibrasi.json';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            status.textContent = rows.length + ' draf berhasil diekspor.';
+        } catch (error) { report(error); }
+    });
     const form = document.querySelector('form');
     const groupInput = document.querySelector('#draft-group');
     const nameInput = document.querySelector('#draft-name');
