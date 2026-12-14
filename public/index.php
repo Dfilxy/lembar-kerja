@@ -494,6 +494,14 @@ button:focus-visible { outline-color:#7490bc; }
 .draft-pagination button:hover:not(:disabled) { background:#e9eef8; }
 .draft-pagination button:disabled { opacity:0.4; cursor:default; }
 @media(max-width:639px) { .draft-pagination span { width:100%; } }
+button { position:relative; transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+button:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 4px 10px #172e5718; }
+button:not(:disabled):active { transform:translateY(0) scale(.98); box-shadow:0 1px 3px #172e5715; }
+button:disabled { transform:none; box-shadow:none; }
+button[aria-busy=true] { cursor:wait; }
+button[aria-busy=true]::after { content:''; display:inline-block; width:12px; height:12px; margin-left:9px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; vertical-align:middle; animation:button-spin .7s linear infinite; }
+@keyframes button-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { button { transition:none; } button:not(:disabled):hover,button:not(:disabled):active { transform:none; } button[aria-busy=true]::after { animation:none; } }
 </style>
 <script>
 <?php readfile(__DIR__ . '/drafts.js'); ?>
