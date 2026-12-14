@@ -56,7 +56,13 @@
             headers: { 'X-Draft-Key': keyInput.value, 'Content-Type': 'application/json' },
             body: record ? JSON.stringify(record) : undefined,
         });
-        const result = await response.json();
+        const text = await response.text();
+        let result;
+        try {
+            result = JSON.parse(text);
+        } catch {
+            throw new Error('Respons server tidak valid (HTTP ' + response.status + ').');
+        }
         if (!response.ok) throw new Error(result.error || 'Gagal mengakses draf.');
         return result;
     }
@@ -71,43 +77,7 @@
         request.onerror = () => reject(request.error);
         request.onblocked = () => { status.textContent = 'Tutup tab aplikasi lain lalu muat ulang untuk membuka penyimpanan draf.'; };
     });
-    database.catch(() => {
-    const backupButton = document.createElement('button');
-    backupButton.type = 'button';
-    backupButton.textContent = 'Unduh Cadangan Draf';
-    document.querySelector('.draft-library').append(backupButton);
-    backupButton.addEventListener('click', async () => {
-        try {
-            const db = await database;
-            const rows = await new Promise((resolve, reject) => {
-                const query = db.transaction('drafts').objectStore('drafts').getAll();
-                query.onsuccess = () => resolve(query.result);
-                query.onerror = () => reject(query.error);
-            });
-            for (const row of rows) {
-                row.entries = await Promise.all(row.entries.map(async ([name, value]) => {
-                    if (value instanceof File) {
-                        if (!value.size) return [name, ''];
-                        const fileData = await new Promise((resolve, reject) => {
-                            const reader = new FileReader();
-                            reader.onload = () => resolve(reader.result.split(',')[1]);
-                            reader.onerror = reject;
-                            reader.readAsDataURL(value);
-                        });
-                        return [name, {fileData, name: value.name, type: value.type}];
-                    }
-                    return [name, value];
-                }));
-            }
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], {type:'application/json'}));
-            link.download = 'cadangan-draf-kalibrasi.json';
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-            status.textContent = rows.length + ' draf berhasil diekspor.';
-        } catch (error) { report(error); }
-    });
-});
+    database.catch(() => {});
     document.querySelector('#migrate-drafts').addEventListener('click', async () => {
         try {
             const db = await database;
@@ -136,7 +106,7 @@
                 copied++;
             }
             await refresh();
-            status.textContent = copied + ' draf browser berhasil disalin ke MySQL.';
+            status.textContent = copied + ' draf browser berhasil disalin ke PostgreSQL.';
         } catch (error) { report(error); }
     });
 

@@ -204,8 +204,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php $localDraftAccess = !getenv('VERCEL') && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true); ?>
     <div id="draft-auth" <?= $localDraftAccess ? 'hidden' : '' ?>>
     <label>Kunci akses draf <input id="draft-key" type="password" autocomplete="off"></label>
-    <button id="connect-drafts" type="button">Buka Draf MySQL</button>
-    <button id="migrate-drafts" type="button">Salin Draf Browser ke MySQL</button>
+    <button id="connect-drafts" type="button">Buka Draf PostgreSQL</button>
+    <button id="migrate-drafts" type="button">Salin Draf Browser ke PostgreSQL</button>
     </div>
     <label>Cari kelompok atau barang <input id="draft-search" type="search"></label>
     <div id="draft-list"></div>
