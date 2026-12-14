@@ -127,6 +127,7 @@
             });
         }
         render();
+        if (status.textContent.startsWith('Draf belum tersimpan.')) status.textContent = '';
     }
 
     function render() {
@@ -332,6 +333,7 @@
     search.addEventListener('input', () => {
         groupPages.clear();
         render();
+        if (status.textContent.startsWith('Draf belum tersimpan.')) status.textContent = '';
     });
     refresh().catch(report);
 })();

@@ -7,13 +7,35 @@ function handleDraftApi(): never
     header('Cache-Control: no-store');
     $local = dirname(__DIR__) . '/database.local.php';
     $config = is_file($local) ? require $local : [];
-    $setting = static fn($key, $default = '') => getenv($key) !== false ? getenv($key) : ($config[$key] ?? $default);
+    $setting = static function (string $key, string $default = '') use ($config): string {
+        $val = getenv($key);
+        if ($val !== false && $val !== '') return trim($val);
+        if (isset($_ENV[$key]) && $_ENV[$key] !== '') return trim((string) $_ENV[$key]);
+        if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') return trim((string) $_SERVER[$key]);
+        return trim((string) ($config[$key] ?? $default));
+    };
     $secret = $setting('DRAFT_ACCESS_KEY');
+    $providedKey = $_SERVER['HTTP_X_DRAFT_KEY'] ?? '';
+    if ($providedKey === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $hName => $hVal) {
+            if (strcasecmp((string) $hName, 'X-Draft-Key') === 0) {
+                $providedKey = (string) $hVal;
+                break;
+            }
+        }
+    }
     $localRequest = !getenv('VERCEL') && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-    if (!$localRequest && ($secret === '' || !hash_equals($secret, $_SERVER['HTTP_X_DRAFT_KEY'] ?? ''))) {
-        http_response_code(401);
-        echo json_encode(['error' => 'Masukkan kunci akses draf yang benar.']);
-        exit;
+    if (!$localRequest) {
+        if ($secret === '') {
+            http_response_code(401);
+            echo json_encode(['error' => 'DRAFT_ACCESS_KEY belum terbaca di server Vercel.']);
+            exit;
+        }
+        if (!hash_equals($secret, trim($providedKey))) {
+            http_response_code(401);
+            echo json_encode(['error' => 'Masukkan kunci akses draf yang benar.']);
+            exit;
+        }
     }
     try {
         require_once __DIR__ . '/draft_database.php';
