@@ -5,6 +5,7 @@ function draftDatabase(array $config): PDO
 {
     $setting = static fn($key, $default = '') => getenv($key) !== false ? getenv($key) : ($config[$key] ?? $default);
     $url = $setting('DATABASE_URL') ?: $setting('POSTGRES_URL');
+    $query = [];
     if ($url !== '') {
         $parts = parse_url($url);
         if (!$parts || empty($parts['host']) || !in_array($parts['scheme'] ?? '', ['postgres', 'postgresql'], true)) {
@@ -26,6 +27,7 @@ function draftDatabase(array $config): PDO
         $ssl = $setting('DB_SSLMODE', 'prefer');
     }
     $dsn = "pgsql:host=$host;port=$port;dbname=$database" . ($ssl !== '' ? ";sslmode=$ssl" : '');
+    $emulatePrepares = (int) $port === 6543 || !empty($query['pgbouncer']);
     return new PDO($dsn, $username, $password,
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]);
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => $emulatePrepares]);
 }
