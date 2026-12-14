@@ -1,3 +1,4 @@
 /vendor/
+/database.local.php
 /.vercel/
 /vercel-static/

@@ -10,6 +10,24 @@
     let activeRevision = 0;
     let dirty = false;
     let records = [];
+    const groupPages = new Map();
+    const keyInput = document.querySelector('#draft-key');
+    const localAccess = document.querySelector('#draft-auth').hidden;
+    keyInput.value = sessionStorage.getItem('draft-access-key') || '';
+    async function api(record) {
+        const response = await fetch('?draft_api=1', {
+            method: record ? 'POST' : 'GET',
+            headers: { 'X-Draft-Key': keyInput.value, 'Content-Type': 'application/json' },
+            body: record ? JSON.stringify(record) : undefined,
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Gagal mengakses draf.');
+        return result;
+    }
+    document.querySelector('#connect-drafts').addEventListener('click', () => {
+        sessionStorage.setItem('draft-access-key', keyInput.value);
+        refresh().catch(report);
+    });
     const request = indexedDB.open('calibration-worksheet-drafts', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('drafts', { keyPath: 'id' });
     const database = new Promise((resolve, reject) => {
@@ -17,18 +35,55 @@
         request.onerror = () => reject(request.error);
         request.onblocked = () => { status.textContent = 'Tutup tab aplikasi lain lalu muat ulang untuk membuka penyimpanan draf.'; };
     });
+    database.catch(() => {});
+    document.querySelector('#migrate-drafts').addEventListener('click', async () => {
+        try {
+            const db = await database;
+            const old = await new Promise((resolve, reject) => {
+                const query = db.transaction('drafts').objectStore('drafts').getAll();
+                query.onsuccess = () => resolve(query.result);
+                query.onerror = () => reject(query.error);
+            });
+            const existing = new Set((await api()).map(record => record.id));
+            let copied = 0;
+            for (const record of old) {
+                if (existing.has(record.id)) continue;
+                const entries = [];
+                for (const [field, value] of record.entries) {
+                    if (value instanceof File && value.size) {
+                        const data = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result.split(',')[1]);
+                            reader.onerror = reject;
+                            reader.readAsDataURL(value);
+                        });
+                        entries.push([field, { fileData: data, name: value.name, type: value.type }]);
+                    } else if (!(value instanceof File)) entries.push([field, value]);
+                }
+                await api({ ...record, revision: 1, entries });
+                copied++;
+            }
+            await refresh();
+            status.textContent = copied + ' draf browser berhasil disalin ke MySQL.';
+        } catch (error) { report(error); }
+    });
 
     function report(error) {
         status.textContent = 'Draf belum tersimpan. ' + (error.message || 'Penyimpanan browser tidak tersedia.');
     }
 
     async function refresh() {
-        const db = await database;
-        records = await new Promise((resolve, reject) => {
-            const query = db.transaction('drafts').objectStore('drafts').getAll();
-            query.onsuccess = () => resolve(query.result);
-            query.onerror = () => reject(query.error);
-        });
+        if (!keyInput.value && !localAccess) return;
+        records = await api();
+        for (const record of records) {
+            record.entries = record.entries.map(([name, value]) => {
+                if (value && typeof value === 'object' && value.fileData) {
+                    const bytes = Uint8Array.from(atob(value.fileData), char => char.charCodeAt(0));
+                    value = new File([bytes], value.name, { type: value.type });
+                }
+                return [name, value];
+            });
+        }
         render();
     }
 
@@ -47,22 +102,58 @@
             list.append(empty);
         }
         for (const [group, items] of groups) {
+            const pageCount = Math.ceil(items.length / 10);
+            const page = Math.min(groupPages.get(group) || 1, pageCount);
+            groupPages.set(group, page);
+            const start = (page - 1) * 10;
             const section = document.createElement('section');
             const title = document.createElement('h3');
             title.textContent = group + ' (' + items.length + ' barang)';
             section.append(title);
-            for (const record of items) {
-                const row = document.createElement('div');
-                row.className = 'draft-item';
-                const text = document.createElement('span');
-                text.textContent = record.name + ' · ' + new Date(record.updated).toLocaleString('id-ID');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'draft-table-wrap';
+            const table = document.createElement('table');
+            table.className = 'draft-table';
+            table.setAttribute('aria-label', 'Draf ' + group);
+            const head = table.createTHead().insertRow();
+            for (const label of ['Nama Barang', 'Terakhir Diperbarui', 'Aksi']) {
+                const cell = document.createElement('th');
+                cell.scope = 'col';
+                cell.textContent = label;
+                head.append(cell);
+            }
+            const body = table.createTBody();
+            for (const record of items.slice(start, start + 10)) {
+                const row = body.insertRow();
+                row.insertCell().textContent = record.name;
+                row.insertCell().textContent = new Date(record.updated).toLocaleString('id-ID');
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.textContent = 'Buka / Revisi';
                 button.addEventListener('click', () => openDraft(record));
-                row.append(text, button);
-                section.append(row);
+                button.setAttribute('aria-label', 'Buka atau revisi ' + record.name);
+                row.insertCell().append(button);
             }
+            wrapper.append(table);
+            section.append(wrapper);
+            const pagination = document.createElement('nav');
+            pagination.className = 'draft-pagination';
+            pagination.setAttribute('aria-label', 'Halaman draf ' + group);
+            const summary = document.createElement('span');
+            summary.textContent = (start + 1) + '–' + Math.min(start + 10, items.length) + ' dari ' + items.length + ' barang · Halaman ' + page + ' dari ' + pageCount;
+            pagination.append(summary);
+            for (const [label, target] of [['Sebelumnya', page - 1], ['Berikutnya', page + 1]]) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = label;
+                button.disabled = target < 1 || target > pageCount;
+                button.addEventListener('click', () => {
+                    groupPages.set(group, target);
+                    render();
+                });
+                pagination.append(button);
+            }
+            section.append(pagination);
             list.append(section);
         }
     }
@@ -105,7 +196,9 @@
         activeId = record.id;
         activeRevision = record.revision;
         dirty = false;
-        current.textContent = 'Sedang merevisi ' + record.name + '. Klik Simpan Draf Barang setelah mengubah isian.';
+        form.hidden = false;
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        current.textContent = 'Sedang merevisi ' + record.name + '. Simpan perubahan melalui tombol di bawah formulir.';
         status.textContent = 'Draf dibuka, termasuk lampiran tanda tangan yang tersimpan.';
     }
 
@@ -120,27 +213,23 @@
         const button = document.querySelector('#save-draft');
         button.disabled = true;
         try {
-            const db = await database;
             const id = activeId || crypto.randomUUID();
+            const entries = [];
+            for (const [field, value] of new FormData(form)) {
+                if (value instanceof File) {
+                    if (!value.size) continue;
+                    const data = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result.split(',')[1]);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(value);
+                    });
+                    entries.push([field, { fileData: data, name: value.name, type: value.type }]);
+                } else entries.push([field, value]);
+            }
             const record = { id, group, name, updated: Date.now(), revision: activeRevision + 1,
-                entries: [...new FormData(form).entries()] };
-            await new Promise((resolve, reject) => {
-                const tx = db.transaction('drafts', 'readwrite');
-                const store = tx.objectStore('drafts');
-                const check = store.get(id);
-                let conflict = false;
-                check.onsuccess = () => {
-                    if (check.result && check.result.revision !== activeRevision) {
-                        conflict = true;
-                        tx.abort();
-                    } else store.put(record);
-                };
-                tx.oncomplete = resolve;
-                tx.onabort = () => reject(new Error(conflict
-                    ? 'Draf telah diubah di tab lain. Buka ulang versi terbaru sebelum menyimpan revisi.'
-                    : 'Penyimpanan gagal. Periksa kapasitas dan izin penyimpanan browser.'));
-                tx.onerror = () => {};
-            });
+                entries };
+            await api(record);
             activeId = id;
             activeRevision = record.revision;
             dirty = false;
@@ -168,6 +257,21 @@
         status.textContent = 'Isi barang berikutnya untuk kelompok yang sama.';
         nameInput.focus();
     });
+    document.querySelector('#start-item').addEventListener('click', () => {
+        document.querySelector('#new-draft').click();
+        if (!dirty) {
+            form.hidden = false;
+            form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            nameInput.focus();
+        }
+    });
+    document.querySelector('#back-to-drafts').addEventListener('click', () => {
+        if (dirty && !confirm('Perubahan belum disimpan. Kembali ke daftar draf?')) return;
+        dirty = false;
+        form.hidden = true;
+        document.querySelector('.draft-library').scrollIntoView({ behavior: 'smooth' });
+        refresh().catch(report);
+    });
     form.addEventListener('input', () => { dirty = true; });
     form.addEventListener('change', () => { dirty = true; });
     form.addEventListener('click', event => {
@@ -177,6 +281,9 @@
         if (dirty) { event.preventDefault(); event.returnValue = ''; }
     });
     window.addEventListener('focus', () => refresh().catch(report));
-    search.addEventListener('input', render);
+    search.addEventListener('input', () => {
+        groupPages.clear();
+        render();
+    });
     refresh().catch(report);
 })();
