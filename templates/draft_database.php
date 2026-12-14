@@ -4,7 +4,15 @@ declare(strict_types=1);
 function draftDatabase(array $config): PDO
 {
     $setting = static fn($key, $default = '') => getenv($key) !== false ? getenv($key) : ($config[$key] ?? $default);
-    $url = $setting('DATABASE_URL') ?: $setting('POSTGRES_URL');
+    $url = $setting('DATABASE_URL') ?: $setting('POSTGRES_URL') ?: $setting('STORAGE_POSTGRES_URL');
+    if ($url === '') {
+        foreach (getenv() as $envKey => $envValue) {
+            if ($envValue !== '' && preg_match('/_(POSTGRES_URL|DATABASE_URL)$/', $envKey)) {
+                $url = $envValue;
+                break;
+            }
+        }
+    }
     $query = [];
     if ($url !== '') {
         $parts = parse_url($url);
